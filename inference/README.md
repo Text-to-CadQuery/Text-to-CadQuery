@@ -1,35 +1,48 @@
 # Inference and Evaluation
 
-This folder contains a 5-step pipeline for evaluating finetuned text-to-CadQuery models. The workflow goes from CadQuery code generation to 3D model rendering and quantitative evaluation.
+This folder contains inference and evaluation scripts for Text-to-CadQuery models.
 
-## Pipeline Overview
+## Qwen2.5 Inference (`generate_qwen25.py`)
 
-1. step1_generate_CadQuery/  
-   Use finetuned models to generate CadQuery code from natural language prompts.
+Run greedy decoding with any of the released models in our [Hugging Face Collection](https://huggingface.co/collections/ricemonster/text-to-cadquery-6b0a2cabae152d0d6f0fc823):
 
-2. step2_clean_run_CadQuery/  
-   Extract valid Python code from model outputs and execute it to generate STL files using CadQuery.
+- [`ricemonster/Text-to-CadQuery-Qwen2.5-0.5B`](https://huggingface.co/ricemonster/Text-to-CadQuery-Qwen2.5-0.5B)
+- [`ricemonster/Text-to-CadQuery-Qwen2.5-1.5B`](https://huggingface.co/ricemonster/Text-to-CadQuery-Qwen2.5-1.5B)
+- [`ricemonster/Text-to-CadQuery-Qwen2.5-3B`](https://huggingface.co/ricemonster/Text-to-CadQuery-Qwen2.5-3B)
+- [`ricemonster/Text-to-CadQuery-Qwen2.5-7B`](https://huggingface.co/ricemonster/Text-to-CadQuery-Qwen2.5-7B)
 
-3. step3_rendering/  
-   Render STL files into 2D images using Blender.  
-   Note: You must install and configure Blender version 3.2.2 for compatibility.  
-   You can follow the instructions from:  
-   https://github.com/allenai/objaverse-xl/tree/main/scripts/rendering
+### Single-Prompt Generation
 
-4. step4_gemini_eval/  
-   Use Google Gemini 2.0 Flash to evaluate rendered images of the 3D models.  
-   You must provide your own Gemini API key in the script or environment.
+```bash
+python inference/generate_qwen25.py \
+  --model-id ricemonster/Text-to-CadQuery-Qwen2.5-7B \
+  --prompt "A rectangular block with a centered cylindrical through-hole."
+```
 
-5. step5_compute_metrics/  
-   Compute quantitative metrics such as Chamfer Distance and other 3D geometric similarity scores.
+### Batch Test-Set Inference (Resumable)
+
+Runs over the full 8,744-item test split from [`ricemonster/Text-to-CadQuery`](https://huggingface.co/datasets/ricemonster/Text-to-CadQuery) (or a local `--input-jsonl` file) and writes `predictions.jsonl` plus optional individual `.py` scripts (`--save-py`):
+
+```bash
+python inference/generate_qwen25.py \
+  --model-id ricemonster/Text-to-CadQuery-Qwen2.5-7B \
+  --dataset-id ricemonster/Text-to-CadQuery \
+  --split test \
+  --output-dir ./predictions/qwen25_7b \
+  --batch-size 32 \
+  --save-py
+```
+
+---
+
+## Evaluation Utilities
+
+- **`step3_rendering/`** — Render exported STL files into 2D views using Blender 3.2.2 (see [Objaverse-XL rendering setup](https://github.com/allenai/objaverse-xl/tree/main/scripts/rendering)).
+- **`step4_gemini_eval/`** — VLM perceptual evaluation of rendered 3D models (requires your own Gemini API key).
+- **`step5_compute_metrics/`** — Quantitative geometric metrics (Chamfer Distance, F1, IoU).
 
 ## Requirements
 
-- Python environment with cadquery, trimesh, open3d, etc.
-- Blender 3.2.2 installed and accessible via command line
-- Valid Gemini API key for image-based evaluation
-
-## Notes
-
-- This pipeline supports batch processing of multiple models.
-- Outputs include CadQuery code, rendered images, STL files, and evaluation metrics.
+- Core inference/training: `pip install -r requirements.txt`
+- Geometry execution & metrics: `cadquery`, `trimesh`, `open3d`
+- Rendering (optional): Blender 3.2.2
